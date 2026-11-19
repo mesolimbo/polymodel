@@ -4,11 +4,11 @@ import { toDataUrl } from '../domain/imageInfo.js';
 import { ModelInfo, TextModel, TextRequest, TextResult } from '../domain/types.js';
 
 const BASE_URL = 'https://api.together.xyz/v1';
-const TEXT_MODEL = 'moonshotai/Kimi-K3';
+const TEXT_MODEL = 'moonshotai/Kimi-K3.1-Pro';
 // Together caps the whole request body at 100 MB rather than the image count.
 const MAX_TEXT_IMAGES = 1000;
 
-// K3 always reasons, and its thinking counts against max_completion_tokens, so a
+// K3.1 Pro always reasons, and its thinking counts against max_completion_tokens, so a
 // budget sized for the answer alone is spent before any content is emitted.
 // max_tokens is therefore treated as the answer budget and reasoning headroom is
 // added on top. An unused ceiling costs nothing; only generated tokens bill.
@@ -22,7 +22,7 @@ const REASONING_HEADROOM: Record<string, number> = {
   xhigh: 98_304,
   max: 98_304,
 };
-// Together leaves K3 at max effort when the caller says nothing.
+// Together leaves K3.1 Pro at max effort when the caller says nothing.
 const DEFAULT_HEADROOM = REASONING_HEADROOM.max;
 
 function completionBudget(req: TextRequest): number {
@@ -36,7 +36,7 @@ export class KimiTextModel implements TextModel {
     provider: 'together',
     modality: 'text',
     underlyingModel: TEXT_MODEL,
-    description: `Moonshot Kimi K3 served by Together AI; always reasons, so its reasoning allowance is budgeted on top of max_tokens; accepts images`,
+    description: `Moonshot Kimi K3.1 Pro served by Together AI; always reasons, so its reasoning allowance is budgeted on top of max_tokens; accepts images`,
     maxInputImages: MAX_TEXT_IMAGES,
   };
 

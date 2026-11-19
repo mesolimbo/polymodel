@@ -11,12 +11,12 @@ import {
   TextResult,
 } from '../domain/types.js';
 
-const TEXT_MODEL = 'gemini-4-argon';
+const TEXT_MODEL = 'gemini-4-carbon';
 const IMAGE_MODEL = 'gemini-3-pro-image';
 const MAX_TEXT_IMAGES = 3600;
 const MAX_REFERENCE_IMAGES = 14;
 
-// Gemini 4 Argon always thinks and its thinking counts against maxOutputTokens, so a
+// Gemini 4 Carbon thinks and its thinking counts against maxOutputTokens, so a
 // budget sized for the answer alone is spent before the answer starts. max_tokens
 // is treated as the answer budget and thinking headroom is added on top; an unused
 // ceiling costs nothing, since only generated tokens bill.
@@ -39,7 +39,7 @@ const THINKING_HEADROOM: Record<ThinkingLevel, number> = {
   [ThinkingLevel.MEDIUM]: 16_384,
   [ThinkingLevel.HIGH]: 32_768,
 };
-// Argon thinks at medium unless told otherwise.
+// Carbon thinks at medium unless told otherwise.
 const DEFAULT_HEADROOM = THINKING_HEADROOM[ThinkingLevel.MEDIUM];
 
 // Nano Banana Pro only takes preset aspect ratios and 1K/2K/4K sizes, so the

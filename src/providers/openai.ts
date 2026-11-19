@@ -12,7 +12,7 @@ import {
   TextResult,
 } from '../domain/types.js';
 
-const TEXT_MODEL = 'gpt-6-astra';
+const TEXT_MODEL = 'gpt-6.2-astra';
 const IMAGE_MODEL = 'gpt-image-2.6-sunburst';
 const MAX_TEXT_IMAGES = 1500;
 const MAX_REFERENCE_IMAGES = 16;

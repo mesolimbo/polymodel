@@ -6,9 +6,9 @@ One MCP server for external text, image, sound effect and music models across Op
 
 | Alias | Modality | Underlying model | Provider |
 |---|---|---|---|
-| `gpt` | text | gpt-6-astra | OpenAI |
-| `gemini` | text | gemini-4-argon | Google |
-| `kimi-k3` | text | moonshotai/Kimi-K3 | Together AI |
+| `gpt` | text | gpt-6.2-astra | OpenAI |
+| `gemini` | text | gemini-4-carbon | Google |
+| `kimi-k3` | text | moonshotai/Kimi-K3.1-Pro | Together AI |
 | `gpt-image` | image | gpt-image-2.6-sunburst | OpenAI |
 | `nano-banana` | image | gemini-3-pro-image | Google |
 | `flux-3` | image | blackforestlabs/flux-3/text-to-image (edit-image with reference images) | fal |
@@ -33,7 +33,7 @@ claude mcp add polymodel -- node /path/to/polymodel/dist/index.js
 
 ## Tools
 
-- `generate_text(model, prompt, images?, max_tokens?, temperature?, reasoning_effort?)` — `images` takes paths to PNG, JPEG or WebP files; every text model accepts them. `max_tokens` is the answer budget. Kimi K3 and Gemini both always reason and charge that thinking against the same limit, so those providers add a reasoning allowance on top rather than letting thinking eat the answer. Each provider also maps `reasoning_effort` onto the levels it accepts.
+- `generate_text(model, prompt, images?, max_tokens?, temperature?, reasoning_effort?)` — `images` takes paths to PNG, JPEG or WebP files; every text model accepts them. `max_tokens` is the answer budget. Kimi K3.1 Pro and Gemini both always reason and charge that thinking against the same limit, so those providers add a reasoning allowance on top rather than letting thinking eat the answer. Each provider also maps `reasoning_effort` onto the levels it accepts.
 - `generate_image(model, prompt, reference_images?, width?, height?, gif?, frame_count?, frame_duration_ms?, output_path?, return_image?)` — `reference_images` takes paths to images to edit, combine or borrow style from (up to 16 for `gpt-image`, 14 for `nano-banana`, 10 for `flux-3`, 5 for `p-image`); refer to them by order in the prompt. Defaults to 750x750; each provider snaps to its nearest supported size and reports the adjustment. `gif: true` makes an animated GIF on `gpt-image`, with 2-16 frames at 20-2000 ms each (defaults 9 and 200) and a frame size the model picks unless you set one; reference images guide the animation. The image is saved to disk and the path returned.
 - `generate_sound_effect(prompt, model?, duration_seconds?, loop?, prompt_influence?, output_format?, output_path?, return_audio?)`
 - `generate_music(prompt | composition_plan, model?, ...)` — covers every Music API option, including generation mode, finetunes, inpainting storage, lyric timestamps and C2PA signing. Saves the audio plus a `.json` file holding the composition plan the model used, so the song can be edited later.
