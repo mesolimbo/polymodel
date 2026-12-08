@@ -11,12 +11,12 @@ import {
   TextResult,
 } from '../domain/types.js';
 
-const TEXT_MODEL = 'gemini-4-carbon';
-const IMAGE_MODEL = 'gemini-3-pro-image';
+const TEXT_MODEL = 'gemini-4-neon';
+const IMAGE_MODEL = 'gemini-nano-banana-3';
 const MAX_TEXT_IMAGES = 3600;
 const MAX_REFERENCE_IMAGES = 14;
 
-// Gemini 4 Carbon thinks and its thinking counts against maxOutputTokens, so a
+// Gemini 4 Neon thinks and its thinking counts against maxOutputTokens, so a
 // budget sized for the answer alone is spent before the answer starts. max_tokens
 // is treated as the answer budget and thinking headroom is added on top; an unused
 // ceiling costs nothing, since only generated tokens bill.
@@ -39,12 +39,12 @@ const THINKING_HEADROOM: Record<ThinkingLevel, number> = {
   [ThinkingLevel.MEDIUM]: 16_384,
   [ThinkingLevel.HIGH]: 32_768,
 };
-// Carbon thinks at medium unless told otherwise.
-const DEFAULT_HEADROOM = THINKING_HEADROOM[ThinkingLevel.MEDIUM];
+// Neon thinks at high unless told otherwise.
+const DEFAULT_HEADROOM = THINKING_HEADROOM[ThinkingLevel.HIGH];
 
-// Nano Banana Pro only takes preset aspect ratios and 1K/2K/4K sizes, so the
+// Nano Banana 3 only takes preset aspect ratios and 1K/2K/4K/8K sizes, so the
 // requested pixel dimensions are mapped to the nearest supported combination.
-const ASPECT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9', '21:9'];
+const ASPECT_RATIOS = ['1:8', '1:4', '9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9', '21:9', '4:1', '8:1'];
 
 // Every adjustable filter turned off; Google still blocks core harms such as child safety.
 const SAFETY_SETTINGS: SafetySetting[] = [
@@ -62,11 +62,12 @@ function promptParts(prompt: string, images: InputImage[] = []): Part[] {
   ];
 }
 
-function nearestImageSize(width: number, height: number): '1K' | '2K' | '4K' {
+function nearestImageSize(width: number, height: number): '1K' | '2K' | '4K' | '8K' {
   const edge = Math.max(width, height);
   if (edge <= 1024) return '1K';
   if (edge <= 2048) return '2K';
-  return '4K';
+  if (edge <= 4096) return '4K';
+  return '8K';
 }
 
 export class GeminiTextModel implements TextModel {
@@ -112,7 +113,7 @@ export class GeminiImageModel implements ImageModel {
     provider: 'gemini',
     modality: 'image',
     underlyingModel: IMAGE_MODEL,
-    description: `Google ${IMAGE_MODEL} (Nano Banana Pro); size maps to nearest preset (1K/2K/4K + aspect ratio); up to ${MAX_REFERENCE_IMAGES} reference images`,
+    description: `Google ${IMAGE_MODEL} (Nano Banana 3); size maps to nearest preset (1K/2K/4K/8K + aspect ratio); up to ${MAX_REFERENCE_IMAGES} reference images`,
     maxInputImages: MAX_REFERENCE_IMAGES,
   };
 

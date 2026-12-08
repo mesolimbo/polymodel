@@ -2,8 +2,8 @@ import { nearestAspectRatio, sniffImage, toDataUrl } from '../domain/imageInfo.j
 import { ImageModel, ImageRequest, ImageResult, ModelInfo } from '../domain/types.js';
 
 const QUEUE_URL = 'https://queue.fal.run';
-const IMAGE_MODEL = 'blackforestlabs/flux-3/text-to-image';
-const EDIT_MODEL = 'blackforestlabs/flux-3/edit-image';
+const IMAGE_MODEL = 'blackforestlabs/flux-3.1/text-to-image';
+const EDIT_MODEL = 'blackforestlabs/flux-3.1/edit-image';
 const MAX_REFERENCE_IMAGES = 10;
 const MAX_SAFETY_TOLERANCE = 4;
 const POLL_INTERVAL_MS = 1000;
@@ -13,18 +13,16 @@ const POLL_TIMEOUT_MS = 10 * 60_000;
 const ASPECT_RATIOS = ['21:9', '2:1', '16:9', '3:2', '7:5', '4:3', '5:4', '1:1', '4:5', '3:4', '5:7', '2:3', '9:16', '1:2'];
 
 // Each tier holds about edge² pixels spread over the chosen aspect ratio,
-// so 1.5k at 16:9 renders 2048x1152.
+// so 2k at 16:9 renders 2731x1536.
 const RESOLUTION_TIERS: Array<[string, number]> = [
   ['1k', 1024],
-  ['1.5k', 1536],
   ['2k', 2048],
   ['4k', 4096],
 ];
 
-/** FLUX 3 takes a resolution tier rather than pixels; pick the smallest tier covering the requested area. */
-function resolutionTier(width: number, height: number, aspectRatio: string): string {
+/** FLUX 3.1 takes a resolution tier rather than pixels; pick the smallest tier covering the requested area. */
+function resolutionTier(width: number, height: number): string {
   const area = width * height;
-  if (aspectRatio === '1:1' && area <= 768 * 768) return '768sq';
   return RESOLUTION_TIERS.find(([, edge]) => area <= edge * edge)?.[0] ?? '4k';
 }
 
@@ -40,7 +38,7 @@ export class FluxImageModel implements ImageModel {
     provider: 'fal',
     modality: 'image',
     underlyingModel: IMAGE_MODEL,
-    description: `FLUX 3 Image served by fal, switching to FLUX 3 Edit when given reference images (up to ${MAX_REFERENCE_IMAGES}); sizes snap to the nearest preset aspect ratio and resolution tier (768sq, 1k, 1.5k, 2k, 4k)`,
+    description: `FLUX 3.1 Image served by fal, switching to FLUX 3.1 Edit when given reference images (up to ${MAX_REFERENCE_IMAGES}); sizes snap to the nearest preset aspect ratio and resolution tier (1k, 2k, 4k)`,
     maxInputImages: MAX_REFERENCE_IMAGES,
   };
 
@@ -48,7 +46,7 @@ export class FluxImageModel implements ImageModel {
 
   async generateImage(req: ImageRequest): Promise<ImageResult> {
     const aspectRatio = nearestAspectRatio(req.width, req.height, ASPECT_RATIOS);
-    const resolution = resolutionTier(req.width, req.height, aspectRatio);
+    const resolution = resolutionTier(req.width, req.height);
     const model = req.referenceImages?.length ? EDIT_MODEL : IMAGE_MODEL;
     const bytes = await this.run(model, {
       prompt: req.prompt,
@@ -70,7 +68,7 @@ export class FluxImageModel implements ImageModel {
       model,
       sizeNote:
         width !== req.width || height !== req.height
-          ? `requested ${req.width}x${req.height}, rendered at ${aspectRatio} ${resolution} as ${width}x${height} (FLUX 3 supports only preset sizes)`
+          ? `requested ${req.width}x${req.height}, rendered at ${aspectRatio} ${resolution} as ${width}x${height} (FLUX 3.1 supports only preset sizes)`
           : undefined,
     };
   }

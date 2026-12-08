@@ -7,11 +7,11 @@ One MCP server for external text, image, sound effect and music models across Op
 | Alias | Modality | Underlying model | Provider |
 |---|---|---|---|
 | `gpt` | text | gpt-6.2-astra | OpenAI |
-| `gemini` | text | gemini-4-carbon | Google |
+| `gemini` | text | gemini-4-neon | Google |
 | `kimi-k3` | text | moonshotai/Kimi-K3.1-Pro | Together AI |
 | `gpt-image` | image | gpt-image-2.6-sunburst | OpenAI |
-| `nano-banana` | image | gemini-3-pro-image | Google |
-| `flux-3` | image | blackforestlabs/flux-3/text-to-image (edit-image with reference images) | fal |
+| `nano-banana` | image | gemini-nano-banana-3 | Google |
+| `flux-3` | image | blackforestlabs/flux-3.1/text-to-image (edit-image with reference images) | fal |
 | `p-image` | image | p-image (p-image-edit with reference images) | Pruna |
 | `eleven-sfx` | sound | eleven_text_to_sound_v3 | ElevenLabs |
 | `eleven-music` | music | music_v2_5 | ElevenLabs |
