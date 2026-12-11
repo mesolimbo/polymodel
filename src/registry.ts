@@ -1,12 +1,14 @@
 import {
   AnyModel,
   ImageModel,
+  MeshModel,
   Modality,
   ModelInfo,
   MusicModel,
   SoundModel,
   TextModel,
   isImageModel,
+  isMeshModel,
   isMusicModel,
   isSoundModel,
   isTextModel,
@@ -17,6 +19,7 @@ const TOOL_FOR: Record<Modality, string> = {
   image: 'generate_image',
   sound: 'generate_sound_effect',
   music: 'generate_music',
+  '3d': 'generate_3d_model',
 };
 
 /**
@@ -50,6 +53,10 @@ export class ModelRegistry {
 
   getMusic(alias: string): MusicModel {
     return this.getAs(alias, 'music', isMusicModel);
+  }
+
+  getMesh(alias: string): MeshModel {
+    return this.getAs(alias, '3d', isMeshModel);
   }
 
   list(): ModelInfo[] {

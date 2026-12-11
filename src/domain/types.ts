@@ -1,4 +1,4 @@
-export type Modality = 'text' | 'image' | 'sound' | 'music';
+export type Modality = 'text' | 'image' | 'sound' | 'music' | '3d';
 
 export interface ModelInfo {
   /** Stable alias callers use to select the model, e.g. "flux-2-dev". */
@@ -125,6 +125,25 @@ export interface VideoToMusicRequest {
   outputFormat?: string;
 }
 
+export interface MeshRequest {
+  /** Views of one object, ideally from different angles. */
+  images: InputImage[];
+  seed?: number;
+  textureSize?: number;
+  meshSimplify?: number;
+  multiImageAlgo?: string;
+  ssGuidanceStrength?: number;
+  ssSamplingSteps?: number;
+  slatGuidanceStrength?: number;
+  slatSamplingSteps?: number;
+}
+
+export interface MeshResult {
+  bytes: Buffer;
+  extension: string;
+  model: string;
+}
+
 export interface TextModel {
   readonly info: ModelInfo;
   generateText(req: TextRequest): Promise<TextResult>;
@@ -150,7 +169,12 @@ export interface MusicModel {
   videoToMusic(req: VideoToMusicRequest): Promise<AudioFile>;
 }
 
-export type AnyModel = TextModel | ImageModel | SoundModel | MusicModel;
+export interface MeshModel {
+  readonly info: ModelInfo;
+  generateMesh(req: MeshRequest): Promise<MeshResult>;
+}
+
+export type AnyModel = TextModel | ImageModel | SoundModel | MusicModel | MeshModel;
 
 export function isTextModel(m: AnyModel): m is TextModel {
   return m.info.modality === 'text';
@@ -166,4 +190,8 @@ export function isSoundModel(m: AnyModel): m is SoundModel {
 
 export function isMusicModel(m: AnyModel): m is MusicModel {
   return m.info.modality === 'music';
+}
+
+export function isMeshModel(m: AnyModel): m is MeshModel {
+  return m.info.modality === '3d';
 }

@@ -1,13 +1,15 @@
 import { nearestAspectRatio, sniffImage, toDataUrl } from '../domain/imageInfo.js';
-import { ImageModel, ImageRequest, ImageResult, ModelInfo } from '../domain/types.js';
+import { ImageModel, ImageRequest, ImageResult, MeshModel, MeshRequest, MeshResult, ModelInfo } from '../domain/types.js';
 
 const QUEUE_URL = 'https://queue.fal.run';
 const IMAGE_MODEL = 'blackforestlabs/flux-3.1/text-to-image';
 const EDIT_MODEL = 'blackforestlabs/flux-3.1/edit-image';
+const TRELLIS_MODEL = 'fal-ai/trellis/multi';
+const MAX_TRELLIS_IMAGES = 8;
 const MAX_REFERENCE_IMAGES = 10;
 const MAX_SAFETY_TOLERANCE = 4;
 const POLL_INTERVAL_MS = 1000;
-// 4k renders can take several minutes.
+// 4k renders and 2048 textures can take several minutes.
 const POLL_TIMEOUT_MS = 10 * 60_000;
 
 const ASPECT_RATIOS = ['21:9', '2:1', '16:9', '3:2', '7:5', '4:3', '5:4', '1:1', '4:5', '3:4', '5:7', '2:3', '9:16', '1:2'];
@@ -32,6 +34,38 @@ interface QueueStatus {
   status_url?: string;
 }
 
+/** Submit to fal's queue, poll until done, and return the result JSON. */
+async function runQueue<T>(apiKey: string, model: string, input: Record<string, unknown>): Promise<T> {
+  const headers = { Authorization: `Key ${apiKey}`, 'Content-Type': 'application/json' };
+  const submit = await fetch(`${QUEUE_URL}/${model}`, { method: 'POST', headers, body: JSON.stringify(input) });
+  if (!submit.ok) throw new Error(`fal API error ${submit.status}: ${await submit.text()}`);
+
+  let job = (await submit.json()) as QueueStatus;
+  const { status_url: statusUrl, response_url: responseUrl } = job;
+  if (!statusUrl || !responseUrl) throw new Error(`fal returned no queue URLs: ${JSON.stringify(job)}`);
+
+  const deadline = Date.now() + POLL_TIMEOUT_MS;
+  while (job.status !== 'COMPLETED') {
+    if (Date.now() > deadline) throw new Error('fal request timed out');
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    const poll = await fetch(statusUrl, { headers });
+    if (!poll.ok) throw new Error(`fal status error ${poll.status}: ${await poll.text()}`);
+    job = (await poll.json()) as QueueStatus;
+  }
+
+  // A failed job still reports COMPLETED; the error surfaces on the result fetch.
+  const result = await fetch(responseUrl, { headers });
+  if (!result.ok) throw new Error(`fal request failed ${result.status}: ${await result.text()}`);
+  return (await result.json()) as T;
+}
+
+async function download(url: string): Promise<Buffer> {
+  if (url.startsWith('data:')) return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Failed to download ${url}: ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
 export class FluxImageModel implements ImageModel {
   readonly info: ModelInfo = {
     alias: 'flux-3',
@@ -48,7 +82,7 @@ export class FluxImageModel implements ImageModel {
     const aspectRatio = nearestAspectRatio(req.width, req.height, ASPECT_RATIOS);
     const resolution = resolutionTier(req.width, req.height);
     const model = req.referenceImages?.length ? EDIT_MODEL : IMAGE_MODEL;
-    const bytes = await this.run(model, {
+    const result = await runQueue<{ images?: Array<{ url?: string }> }>(this.apiKey, model, {
       prompt: req.prompt,
       aspect_ratio: aspectRatio,
       resolution,
@@ -56,6 +90,9 @@ export class FluxImageModel implements ImageModel {
       safety_tolerance: MAX_SAFETY_TOLERANCE,
       ...(req.referenceImages?.length ? { image_urls: req.referenceImages.map(toDataUrl) } : {}),
     });
+    const url = result.images?.[0]?.url;
+    if (!url) throw new Error('fal returned no image');
+    const bytes = await download(url);
 
     const sniffed = sniffImage(bytes);
     const width = sniffed?.width ?? req.width;
@@ -72,39 +109,40 @@ export class FluxImageModel implements ImageModel {
           : undefined,
     };
   }
+}
 
-  /** Submit to fal's queue, poll until done, and download the first image. */
-  private async run(model: string, input: Record<string, unknown>): Promise<Buffer> {
-    const headers = { Authorization: `Key ${this.apiKey}`, 'Content-Type': 'application/json' };
-    const submit = await fetch(`${QUEUE_URL}/${model}`, { method: 'POST', headers, body: JSON.stringify(input) });
-    if (!submit.ok) throw new Error(`fal API error ${submit.status}: ${await submit.text()}`);
+export class TrellisMeshModel implements MeshModel {
+  readonly info: ModelInfo = {
+    alias: 'trellis',
+    provider: 'fal',
+    modality: '3d',
+    underlyingModel: TRELLIS_MODEL,
+    description: `TRELLIS served by fal: builds a textured GLB mesh from 1-${MAX_TRELLIS_IMAGES} images of one object, ideally from different angles`,
+    maxInputImages: MAX_TRELLIS_IMAGES,
+  };
 
-    let job = (await submit.json()) as QueueStatus;
-    const { status_url: statusUrl, response_url: responseUrl } = job;
-    if (!statusUrl || !responseUrl) throw new Error(`fal returned no queue URLs: ${JSON.stringify(job)}`);
+  constructor(private apiKey: string) {}
 
-    const deadline = Date.now() + POLL_TIMEOUT_MS;
-    while (job.status !== 'COMPLETED') {
-      if (Date.now() > deadline) throw new Error('fal request timed out');
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-      const poll = await fetch(statusUrl, { headers });
-      if (!poll.ok) throw new Error(`fal status error ${poll.status}: ${await poll.text()}`);
-      job = (await poll.json()) as QueueStatus;
-    }
-
-    // A failed job still reports COMPLETED; the error surfaces on the result fetch.
-    const result = await fetch(responseUrl, { headers });
-    if (!result.ok) throw new Error(`fal request failed ${result.status}: ${await result.text()}`);
-    const url = ((await result.json()) as { images?: Array<{ url?: string }> }).images?.[0]?.url;
-    if (!url) throw new Error('fal returned no image');
-
-    if (url.startsWith('data:')) return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
-    const download = await fetch(url);
-    if (!download.ok) throw new Error(`Failed to download image: ${download.status}`);
-    return Buffer.from(await download.arrayBuffer());
+  async generateMesh(req: MeshRequest): Promise<MeshResult> {
+    const result = await runQueue<{ model_mesh?: { url?: string; file_name?: string } }>(this.apiKey, TRELLIS_MODEL, {
+      image_urls: req.images.map(toDataUrl),
+      enable_safety_checker: false,
+      seed: req.seed,
+      texture_size: req.textureSize,
+      mesh_simplify: req.meshSimplify,
+      multiimage_algo: req.multiImageAlgo,
+      ss_guidance_strength: req.ssGuidanceStrength,
+      ss_sampling_steps: req.ssSamplingSteps,
+      slat_guidance_strength: req.slatGuidanceStrength,
+      slat_sampling_steps: req.slatSamplingSteps,
+    });
+    const mesh = result.model_mesh;
+    if (!mesh?.url) throw new Error('fal returned no mesh');
+    const extension = mesh.file_name?.match(/\.([A-Za-z0-9]+)$/)?.[1]?.toLowerCase() ?? 'glb';
+    return { bytes: await download(mesh.url), extension, model: TRELLIS_MODEL };
   }
 }
 
-export function createFalModels(apiKey: string): [ImageModel] {
-  return [new FluxImageModel(apiKey)];
+export function createFalModels(apiKey: string): [ImageModel, MeshModel] {
+  return [new FluxImageModel(apiKey), new TrellisMeshModel(apiKey)];
 }

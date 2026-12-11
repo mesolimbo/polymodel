@@ -47,6 +47,7 @@ const textAliases = registry.aliases('text').join(', ');
 const imageAliases = registry.aliases('image').join(', ');
 const soundAliases = registry.aliases('sound');
 const musicAliases = registry.aliases('music');
+const meshAliases = registry.aliases('3d');
 
 function errorResult(prefix: string, error: unknown) {
   return {
@@ -727,6 +728,78 @@ if (elevenlabs && musicAliases.length) {
   );
 }
 
+if (meshAliases.length) {
+  server.registerTool(
+    'generate_3d_model',
+    {
+      title: 'Generate 3D model',
+      description:
+        `Build a textured 3D mesh from one or more images of a single object. Available models: ${meshAliases.join(', ')}. ` +
+        'More views from different angles (front, back, sides) give better geometry; generate_image can make them. ' +
+        'The mesh is saved to disk as GLB and the file path returned.',
+      inputSchema: z.object({
+        model: z.string().default(meshAliases[0]).describe(`Model alias to use (${meshAliases.join(', ')})`),
+        images: z
+          .array(z.string())
+          .min(1)
+          .describe("Paths to PNG, JPEG or WebP views of the object; list_models gives each model's limit"),
+        seed: z.number().int().optional().describe('Seed for repeatable results'),
+        texture_size: z
+          .union([z.literal(512), z.literal(1024), z.literal(2048)])
+          .optional()
+          .describe('Texture resolution (default 1024)'),
+        mesh_simplify: z
+          .number()
+          .min(0.9)
+          .max(0.98)
+          .optional()
+          .describe('Share of faces to remove (default 0.95); lower keeps more detail and makes larger files'),
+        multi_image_algo: z
+          .enum(['stochastic', 'multidiffusion'])
+          .optional()
+          .describe('How views are combined (default stochastic); multidiffusion blends every view at each step'),
+        ss_guidance_strength: z.number().min(0).max(10).optional().describe('Shape guidance (default 7.5)'),
+        ss_sampling_steps: z.number().int().min(1).max(50).optional().describe('Shape sampling steps (default 12)'),
+        slat_guidance_strength: z.number().min(0).max(10).optional().describe('Detail and texture guidance (default 3)'),
+        slat_sampling_steps: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Detail and texture sampling steps (default 12)'),
+        output_path: z
+          .string()
+          .optional()
+          .describe('Where to save the mesh; defaults to polymodel-<model>-<n>.glb in the current directory'),
+      }),
+    },
+    async (args) => {
+      const { model } = args;
+      try {
+        const meshModel = registry.getMesh(model);
+        const result = await meshModel.generateMesh({
+          images: loadImages(args.images, meshModel.info)!,
+          seed: args.seed,
+          textureSize: args.texture_size,
+          meshSimplify: args.mesh_simplify,
+          multiImageAlgo: args.multi_image_algo,
+          ssGuidanceStrength: args.ss_guidance_strength,
+          ssSamplingSteps: args.ss_sampling_steps,
+          slatGuidanceStrength: args.slat_guidance_strength,
+          slatSamplingSteps: args.slat_sampling_steps,
+        });
+        const path = outputPath(args.output_path, model, result.extension);
+        writeFileSync(path, result.bytes);
+        const text = [`Saved 3D model to ${path}`, `model: ${result.model}`, `size: ${result.bytes.length} bytes`].join('\n');
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        return errorResult(`Error generating 3D model with ${model}`, error);
+      }
+    }
+  );
+}
+
 server.registerTool(
   'list_models',
   {
@@ -739,7 +812,7 @@ server.registerTool(
         z.object({
           alias: z.string(),
           provider: z.string(),
-          modality: z.enum(['text', 'image', 'sound', 'music']),
+          modality: z.enum(['text', 'image', 'sound', 'music', '3d']),
           underlyingModel: z.string(),
           description: z.string(),
           maxInputImages: z.number().optional(),
