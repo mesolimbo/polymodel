@@ -12,7 +12,7 @@ import {
   TextResult,
 } from '../domain/types.js';
 
-const TEXT_MODEL = 'gpt-6.2-astra';
+const TEXT_MODEL = 'gpt-6.3-astra';
 const IMAGE_MODEL = 'gpt-image-2.6-sunburst';
 const MAX_TEXT_IMAGES = 1500;
 const MAX_REFERENCE_IMAGES = 16;
@@ -75,7 +75,10 @@ export class OpenAITextModel implements TextModel {
             },
           ]
         : req.prompt,
-      reasoning: { effort: (req.reasoningEffort ?? 'low') as 'low' },
+      // Astra rejects 'none'; 'low' is its lowest effort.
+      reasoning: {
+        effort: (!req.reasoningEffort || req.reasoningEffort === 'none' ? 'low' : req.reasoningEffort) as 'low',
+      },
       max_output_tokens: req.maxTokens ?? 16384,
     });
     return { text: response.output_text || 'No response received', model: TEXT_MODEL };

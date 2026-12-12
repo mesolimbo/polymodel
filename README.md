@@ -6,7 +6,7 @@ One MCP server for external text, image, 3D, sound effect and music models acros
 
 | Alias | Modality | Underlying model | Provider |
 |---|---|---|---|
-| `gpt` | text | gpt-6.2-astra | OpenAI |
+| `gpt` | text | gpt-6.3-astra | OpenAI |
 | `gemini` | text | gemini-4-neon | Google |
 | `kimi-k3` | text | moonshotai/Kimi-K3.1-Pro | Together AI |
 | `gpt-image` | image | gpt-image-2.6-sunburst | OpenAI |
